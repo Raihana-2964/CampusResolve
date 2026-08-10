@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+/* Custom colors sampled from the CampusResolve design.
+   These become usable as bg-brand-blue, text-brand-navy, etc. */
+@theme {
+  --color-brand-blue: #1847a3;
+  --color-brand-blue-dark: #123a86;
+  --color-brand-navy: #0a0e21;
+  --color-brand-footer: #00163b;
+  --color-brand-tint: #daebff;
+  --color-brand-bg: #f4f7fe;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  color: var(--color-brand-navy);
+}

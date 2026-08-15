@@ -9,7 +9,13 @@ const roleStyles = {
   admin: { title: "Admin Login", ring: "focus:ring-red-500", btn: "bg-red-600 hover:bg-red-700" },
 };
 
+// Must match LOGIN_DOMAIN in the admin-bulk-import-students edge function.
+const LOGIN_DOMAIN = "campusresolve.local";
+
 export default function LoginForm({ role }) {
+  const isStudent = role === "student";
+
+  const [usn, setUsn] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -21,39 +27,47 @@ export default function LoginForm({ role }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!email.trim() || !password.trim()) {
+
+    if (isStudent) {
+      if (!usn.trim() || !password.trim()) {
+        setError("Please enter your USN and password.");
+        return;
+      }
+    } else if (!email.trim() || !password.trim()) {
       setError("Please fill in both fields.");
       return;
     }
+
     setError("");
     setLoading(true);
 
     try {
+      // Students log in with their USN as the identifier — translated into a
+      // USN-derived login email behind the scenes — plus a real,
+      // institution-assigned password (set by the admin during import,
+      // NOT the USN itself).
+      const loginEmail = isStudent
+        ? `${usn.trim().toLowerCase()}@${LOGIN_DOMAIN}`
+        : email.trim();
+
       const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: loginEmail,
         password: password,
       });
 
       if (authError) {
-        setError(authError.message);
+        setError(
+          isStudent
+            ? "Invalid USN or password. Please check and try again."
+            : authError.message
+        );
         setLoading(false);
         return;
       }
 
       if (data?.session) {
-        if (role === "student") {
-          // Check if student must change password
-          const { data: studentData } = await supabase
-            .from("students")
-            .select("must_change_password")
-            .eq("id", data.session.user.id)
-            .single();
-
-          if (studentData?.must_change_password) {
-            navigate("/student/set-password");
-          } else {
-            navigate("/student/dashboard");
-          }
+        if (isStudent) {
+          navigate("/student/dashboard");
         } else {
           navigate("/admin/dashboard");
         }
@@ -70,17 +84,32 @@ export default function LoginForm({ role }) {
       <h2 className="text-brand-navy font-bold text-2xl text-center mb-6">{style.title}</h2>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={`w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 ${style.ring}`}
-            placeholder="you@example.com"
-            required
-          />
-        </div>
+        {isStudent ? (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">USN</label>
+            <input
+              type="text"
+              value={usn}
+              onChange={(e) => setUsn(e.target.value)}
+              className={`w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 ${style.ring}`}
+              placeholder="1AB21CS001"
+              autoCapitalize="characters"
+              required
+            />
+          </div>
+        ) : (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={`w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 ${style.ring}`}
+              placeholder="you@example.com"
+              required
+            />
+          </div>
+        )}
 
         <div>
           <div className="flex items-center justify-between mb-1">
@@ -110,9 +139,9 @@ export default function LoginForm({ role }) {
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
-          {role === "student" && (
+          {isStudent && (
             <p className="text-xs text-gray-500 mt-1">
-              First-time user? Your password is your USN.
+              Use the password provided by your institution.
             </p>
           )}
         </div>

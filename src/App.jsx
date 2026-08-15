@@ -38,12 +38,19 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPassword />} />
 
       <Route path="/student/set-password" element={<SetPassword />} />
-      <Route path="/student/dashboard" element={<StudentDashboard />} />
+      <Route
+        path="/student/dashboard"
+        element={
+          <ProtectedRoute allowedRoles={['student']}>
+            <StudentDashboard />
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         path="/admin"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute allowedRoles={['admin']}>
             <AdminLayout />
           </ProtectedRoute>
         }

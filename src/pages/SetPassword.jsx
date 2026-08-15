@@ -51,32 +51,62 @@ export default function SetPassword() {
         setError("");
         setLoading(true);
 
-        // 1. Update the auth password
-        const { error: updateError } = await supabase.auth.updateUser({ password });
-        if (updateError) {
-            setError(updateError.message);
-            setLoading(false);
-            return;
-        }
-
-        // 2. Clear the must_change_password flag on the student's row
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-            const { error: dbError } = await supabase
-                .from("students")
-                .update({ must_change_password: false })
-                .eq("id", user.id);
-
-            setLoading(false);
-            if (dbError) {
-                setError(dbError.message);
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) {
+                setError("Not authenticated.");
                 return;
             }
-        } else {
+
+            // Optional: Prevent the user from setting their password to their USN
+            const { data: profile } = await supabase
+                .from("profiles")
+                .select("role")
+                .eq("id", user.id)
+                .single();
+
+            if (profile?.role === "student") {
+                const { data: student } = await supabase
+                    .from("students")
+                    .select("usn")
+                    .eq("id", user.id)
+                    .single();
+                if (student && password === student.usn) {
+                    setError("Your new password cannot be your USN. Please choose a different password.");
+                    setLoading(false);
+                    return;
+                }
+            }
+
+            // 1. Update the auth password
+            const { error: updateError } = await supabase.auth.updateUser({ password });
+
+            if (updateError) {
+                setError(updateError.message);
+                setLoading(false);
+                return;
+            }
+
+            // 2. Clear the must_change_password flag on the user's profile
+            const { error: dbErr } = await supabase
+                .from("profiles")
+                .update({ must_reset_password: false })
+                .eq("id", user.id);
+
+            if (dbErr) {
+                console.error("Failed to clear must_reset_password flag:", dbErr);
+            }
+
+            setSuccess(true);
+            setTimeout(() => {
+                navigate(profile?.role === 'student' ? "/student/dashboard" : "/admin/dashboard");
+            }, 2000);
+        } catch (err) {
+            console.error("Unexpected error in handleSubmit:", err);
+            setError("An unexpected error occurred. Please try again.");
+        } finally {
             setLoading(false);
         }
-
-        navigate("/student/dashboard");
     };
 
     if (checkingAuth) {

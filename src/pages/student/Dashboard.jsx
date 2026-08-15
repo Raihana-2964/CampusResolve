@@ -23,10 +23,7 @@ export default function Dashboard() {
             if (error || !data) {
                 console.error(error);
             } else {
-                if (data.must_change_password) {
-                    navigate("/student/set-password");
-                    return;
-                }
+                // No forced password reset — USN-based login is permanent by design.
                 setStudent(data);
             }
             setLoading(false);

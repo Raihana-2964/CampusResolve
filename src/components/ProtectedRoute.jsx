@@ -11,7 +11,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
         async function fetchSession() {
             const { data: { session } } = await supabase.auth.getSession();
             setSession(session);
-            
+
             if (session) {
                 const { data } = await supabase
                     .from("profiles")
@@ -39,7 +39,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
                 setProfile(null);
             }
         });
-        
+
         return () => listener.subscription.unsubscribe();
     }, []);
 
@@ -48,7 +48,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
     }
 
     if (!session) {
-        return <Navigate to="/login/admin" replace />;
+        return <Navigate to="/select-role" replace />;
     }
 
     // Force password reset flow
@@ -61,7 +61,8 @@ export default function ProtectedRoute({ children, allowedRoles }) {
         // Redirect to their respective dashboards based on role if unauthorized
         if (profile.role === 'student') return <Navigate to="/student/dashboard" replace />;
         if (profile.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
-        // Fallback for committee or others
+        if (profile.role === 'committee') return <Navigate to="/committee/dashboard" replace />;
+        // Fallback for others
         return <Navigate to="/" replace />;
     }
 

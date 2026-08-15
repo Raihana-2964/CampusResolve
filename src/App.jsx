@@ -11,9 +11,13 @@ import ForgotPassword from "./pages/ForgotPassword.jsx";
 import ResetPassword from "./pages/ResetPassword.jsx";
 import SetPassword from "./pages/SetPassword.jsx";
 import AdminLayout from "./layouts/AdminLayout.jsx";
+import StudentLayout from "./layouts/StudentLayout.jsx";
 import Dashboard from "./pages/admin/Dashboard.jsx";
 import StudentDashboard from "./pages/student/Dashboard.jsx";
+import CommitteeDashboard from "./pages/committee/Dashboard.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import RaiseComplaint from "./pages/student/RaiseComplaint.jsx";
+import ComplaintSubmitted from "./pages/student/ComplaintSubmitted.jsx";
 
 function LandingPage() {
   return (
@@ -39,10 +43,26 @@ export default function App() {
 
       <Route path="/student/set-password" element={<SetPassword />} />
       <Route
-        path="/student/dashboard"
+        path="/student"
         element={
           <ProtectedRoute allowedRoles={['student']}>
-            <StudentDashboard />
+            <StudentLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="dashboard" element={<StudentDashboard />} />
+        <Route path="raise-complaint" element={<RaiseComplaint />} />
+        <Route path="complaint-submitted" element={<ComplaintSubmitted />} />
+        <Route path="my-complaints" element={<div>My Complaints — coming next</div>} />
+        <Route path="notifications" element={<div>Notifications — coming next</div>} />
+        <Route path="profile" element={<div>Profile — coming next</div>} />
+      </Route>
+
+      <Route
+        path="/committee/dashboard"
+        element={
+          <ProtectedRoute allowedRoles={['committee']}>
+            <CommitteeDashboard />
           </ProtectedRoute>
         }
       />

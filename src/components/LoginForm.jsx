@@ -68,6 +68,8 @@ export default function LoginForm({ role }) {
       if (data?.session) {
         if (isStudent) {
           navigate("/student/dashboard");
+        } else if (role === "committee") {
+          navigate("/committee/dashboard");
         } else {
           navigate("/admin/dashboard");
         }

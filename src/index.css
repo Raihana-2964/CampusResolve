@@ -9,6 +9,21 @@
   --color-brand-bg: #f4f7fe;
 }
 
+.field-input {
+  width: 100%;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  color: #374151;
+  outline: none;
+}
+
+.field-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px #22c55e;
+}
+
 body {
   font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   color: var(--color-brand-navy);

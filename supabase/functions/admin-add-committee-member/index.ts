@@ -37,6 +37,20 @@ serve(async (req) => {
 
     const { email, full_name, committee_name, designation, password } = await req.json()
 
+    // Validate committee_name
+    const VALID_COMMITTEES = ['technical_support', 'maintenance', 'grievance']
+    if (!committee_name || !VALID_COMMITTEES.includes(committee_name)) {
+      return new Response(
+        JSON.stringify({ 
+          error: `Invalid committee_name '${committee_name}'. Must be one of: ${VALID_COMMITTEES.join(', ')}` 
+        }),
+        { 
+          status: 400, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        }
+      )
+    }
+
     // Generate random password if not provided
     const tempPassword = password || Math.random().toString(36).slice(-8)
 

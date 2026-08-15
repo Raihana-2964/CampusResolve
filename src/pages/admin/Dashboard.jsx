@@ -210,7 +210,17 @@ export default function Dashboard() {
                             </div>
                             <div>
                                 <label className="block text-xs font-medium text-gray-700 mb-1">Committee Name</label>
-                                <input required type="text" value={committeeForm.committee_name} onChange={e => setCommitteeForm({ ...committeeForm, committee_name: e.target.value })} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                                <select 
+                                    required 
+                                    value={committeeForm.committee_name} 
+                                    onChange={e => setCommitteeForm({ ...committeeForm, committee_name: e.target.value })} 
+                                    className="w-full px-3 py-2 border rounded-lg text-sm bg-white"
+                                >
+                                    <option value="">Select Committee</option>
+                                    <option value="technical_support">Technical Support Committee</option>
+                                    <option value="maintenance">Maintenance Committee</option>
+                                    <option value="grievance">Grievance Committee</option>
+                                </select>
                             </div>
                             <div>
                                 <label className="block text-xs font-medium text-gray-700 mb-1">Designation</label>

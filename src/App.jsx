@@ -16,8 +16,9 @@ import Dashboard from "./pages/admin/Dashboard.jsx";
 import StudentDashboard from "./pages/student/Dashboard.jsx";
 import CommitteeDashboard from "./pages/committee/Dashboard.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import RaiseComplaint from "./pages/student/RaiseComplaint.jsx";
+import RaiseComplaint from "./pages/student/Raisecomplaint.jsx";
 import ComplaintSubmitted from "./pages/student/ComplaintSubmitted.jsx";
+import MyComplaints from "./pages/student/MyComplaints.jsx";
 
 function LandingPage() {
   return (
@@ -53,7 +54,7 @@ export default function App() {
         <Route path="dashboard" element={<StudentDashboard />} />
         <Route path="raise-complaint" element={<RaiseComplaint />} />
         <Route path="complaint-submitted" element={<ComplaintSubmitted />} />
-        <Route path="my-complaints" element={<div>My Complaints — coming next</div>} />
+        <Route path="my-complaints" element={<MyComplaints />} />
         <Route path="notifications" element={<div>Notifications — coming next</div>} />
         <Route path="profile" element={<div>Profile — coming next</div>} />
       </Route>

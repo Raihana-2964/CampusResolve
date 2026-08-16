@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-    LogOut, 
-    Inbox, 
-    CheckCircle2, 
-    Clock, 
-    AlertCircle, 
-    Wrench, 
-    Laptop, 
-    Scale, 
-    ShieldCheck, 
-    User, 
-    Mail 
+import {
+    LogOut,
+    Inbox,
+    CheckCircle2,
+    Clock,
+    AlertCircle,
+    Wrench,
+    Laptop,
+    Scale,
+    ShieldCheck,
+    User,
+    Mail,
+    MapPin,
 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.js";
 
@@ -21,29 +22,46 @@ const COMMITTEE_INFO = {
         icon: Laptop,
         description: "Handle IT infrastructure, network issues, portal problems, and classroom tech equipment.",
         badgeColor: "bg-blue-100 text-blue-800 border-blue-200",
-        accentColor: "from-blue-600 to-indigo-700",
     },
     maintenance: {
         label: "Maintenance Committee",
         icon: Wrench,
         description: "Oversee campus physical facilities, electricity, plumbing, cleanliness, and infrastructure repairs.",
         badgeColor: "bg-amber-100 text-amber-800 border-amber-200",
-        accentColor: "from-amber-600 to-orange-700",
     },
     grievance: {
         label: "Grievance Committee",
         icon: Scale,
         description: "Review academic grievances, administrative issues, student welfare, and disciplinary matters.",
         badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-200",
-        accentColor: "from-emerald-600 to-teal-700",
     },
 };
 
+const PRIORITY_STYLES = {
+    high: "bg-red-100 text-red-700",
+    medium: "bg-amber-100 text-amber-700",
+    low: "bg-gray-100 text-gray-600",
+};
+
+const STATUS_STYLES = {
+    open: "bg-blue-100 text-blue-700",
+    in_progress: "bg-indigo-100 text-indigo-700",
+    resolved: "bg-emerald-100 text-emerald-700",
+    rejected: "bg-red-100 text-red-700",
+};
+
+function statusLabel(status) {
+    if (!status) return "Open";
+    return status.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+}
+
 export default function CommitteeDashboard() {
-    const [committee, setCommittee] = useState(null);
+    const [email, setEmail] = useState("");
     const [profile, setProfile] = useState(null);
+    const [complaints, setComplaints] = useState([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState("all");
+    const [actingId, setActingId] = useState(null);
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -55,26 +73,27 @@ export default function CommitteeDashboard() {
                     return;
                 }
 
-                // Fetch committee details
-                const { data: committeeData, error: commError } = await supabase
-                    .from("committees")
-                    .select("*")
-                    .eq("id", user.id)
-                    .single();
+                setEmail(user.email || "");
 
-                if (commError) {
-                    console.error("Error loading committee details:", commError);
-                }
-
-                // Fetch user profile for full_name
-                const { data: profileData } = await supabase
+                const { data: profileData, error: profileError } = await supabase
                     .from("profiles")
                     .select("full_name, role")
                     .eq("id", user.id)
                     .single();
 
-                setCommittee(committeeData || null);
+                if (profileError) console.error("Error loading profile:", profileError);
                 setProfile(profileData || null);
+
+                if (profileData?.role) {
+                    const { data: complaintsData, error: complaintsError } = await supabase
+                        .from("complaints")
+                        .select("*")
+                        .eq("assigned_committee", profileData.role)
+                        .order("id", { ascending: false });
+
+                    if (complaintsError) console.error("Error loading complaints:", complaintsError);
+                    setComplaints(complaintsData || []);
+                }
             } catch (err) {
                 console.error("Unexpected error loading dashboard:", err);
             } finally {
@@ -90,6 +109,24 @@ export default function CommitteeDashboard() {
         navigate("/login/committee");
     };
 
+    const handleStatusUpdate = async (id, newStatus) => {
+        setActingId(id);
+        try {
+            const { error } = await supabase
+                .from("complaints")
+                .update({ status: newStatus })
+                .eq("id", id);
+            if (error) throw error;
+            setComplaints((prev) =>
+                prev.map((c) => (c.id === id ? { ...c, status: newStatus } : c))
+            );
+        } catch (err) {
+            console.error("Error updating status:", err);
+        } finally {
+            setActingId(null);
+        }
+    };
+
     if (loading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50 text-gray-500">
@@ -101,26 +138,30 @@ export default function CommitteeDashboard() {
         );
     }
 
-    const commKey = committee?.committee_name || "";
+    const commKey = profile?.role || "";
     const info = COMMITTEE_INFO[commKey] || {
         label: commKey ? commKey.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) + " Committee" : "Committee Dashboard",
         icon: ShieldCheck,
         description: "Review and resolve complaints assigned to your committee.",
         badgeColor: "bg-gray-100 text-gray-800 border-gray-200",
-        accentColor: "from-brand-navy to-brand-blue",
     };
     const IconComponent = info.icon;
 
+    const filtered = complaints.filter((c) => {
+        if (activeTab === "all") return true;
+        if (activeTab === "pending") return (c.status || "open") === "open";
+        return c.status === activeTab;
+    });
+
     const stats = [
-        { label: "Total Assigned", value: 0, icon: Inbox, color: "text-blue-600", bg: "bg-blue-50" },
-        { label: "Pending Review", value: 0, icon: Clock, color: "text-amber-600", bg: "bg-amber-50" },
-        { label: "In Progress", value: 0, icon: AlertCircle, color: "text-indigo-600", bg: "bg-indigo-50" },
-        { label: "Resolved", value: 0, icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
+        { label: "Total Assigned", value: complaints.length, icon: Inbox, color: "text-blue-600", bg: "bg-blue-50" },
+        { label: "Pending Review", value: complaints.filter((c) => (c.status || "open") === "open").length, icon: Clock, color: "text-amber-600", bg: "bg-amber-50" },
+        { label: "In Progress", value: complaints.filter((c) => c.status === "in_progress").length, icon: AlertCircle, color: "text-indigo-600", bg: "bg-indigo-50" },
+        { label: "Resolved", value: complaints.filter((c) => c.status === "resolved").length, icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
     ];
 
     return (
         <div className="min-h-screen bg-[#f4f7fe]">
-            {/* Navigation Header */}
             <header className="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -138,11 +179,9 @@ export default function CommitteeDashboard() {
                     <div className="flex items-center gap-4">
                         <div className="hidden sm:flex flex-col text-right">
                             <span className="text-sm font-semibold text-gray-800">
-                                {profile?.full_name || committee?.email?.split("@")[0] || "Committee Member"}
+                                {profile?.full_name || email.split("@")[0] || "Committee Member"}
                             </span>
-                            <span className="text-xs text-gray-500">
-                                {committee?.designation || info.label}
-                            </span>
+                            <span className="text-xs text-gray-500">{info.label}</span>
                         </div>
 
                         <button
@@ -157,13 +196,11 @@ export default function CommitteeDashboard() {
                 </div>
             </header>
 
-            {/* Main Content Area */}
             <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                {/* Hero Banner with Committee Identification */}
                 <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-200 mb-8 relative overflow-hidden">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
                         <div className="space-y-2 max-w-2xl">
-                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border ${info.badgeColor}">
+                            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border ${info.badgeColor}`}>
                                 <IconComponent className="w-3.5 h-3.5" />
                                 <span>{info.label}</span>
                             </div>
@@ -175,7 +212,6 @@ export default function CommitteeDashboard() {
                             </p>
                         </div>
 
-                        {/* Committee Member Details Card */}
                         <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 sm:min-w-[280px] text-xs space-y-2">
                             <div className="font-semibold text-gray-700 uppercase tracking-wider text-[11px] mb-2">
                                 Member Information
@@ -186,19 +222,12 @@ export default function CommitteeDashboard() {
                             </div>
                             <div className="flex items-center gap-2 text-gray-700">
                                 <Mail className="w-4 h-4 text-gray-400 shrink-0" />
-                                <span className="truncate">{committee?.email || "No email"}</span>
+                                <span className="truncate">{email || "No email"}</span>
                             </div>
-                            {committee?.designation && (
-                                <div className="flex items-center gap-2 text-gray-700">
-                                    <ShieldCheck className="w-4 h-4 text-gray-400 shrink-0" />
-                                    <span>{committee.designation}</span>
-                                </div>
-                            )}
                         </div>
                     </div>
                 </div>
 
-                {/* Stats Grid */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                     {stats.map(({ label, value, icon: StatIcon, color, bg }) => (
                         <div
@@ -207,7 +236,7 @@ export default function CommitteeDashboard() {
                         >
                             <div>
                                 <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">{label}</p>
-                                <p className="text-2xl font-bold text-gray-900 mt-1">{value}</p>
+                                <p className={`text-2xl font-bold mt-1 ${color}`}>{value}</p>
                             </div>
                             <div className={`w-11 h-11 rounded-xl ${bg} flex items-center justify-center`}>
                                 <StatIcon className={`w-5 h-5 ${color}`} />
@@ -216,7 +245,6 @@ export default function CommitteeDashboard() {
                     ))}
                 </div>
 
-                {/* Complaints Section */}
                 <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
                     <div className="p-6 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
@@ -226,17 +254,15 @@ export default function CommitteeDashboard() {
                             </p>
                         </div>
 
-                        {/* Tabs */}
                         <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-lg text-xs font-medium text-gray-600">
                             {["all", "pending", "in_progress", "resolved"].map((tab) => (
                                 <button
                                     key={tab}
                                     onClick={() => setActiveTab(tab)}
-                                    className={`px-3 py-1.5 rounded-md capitalize transition-all ${
-                                        activeTab === tab
+                                    className={`px-3 py-1.5 rounded-md capitalize transition-all ${activeTab === tab
                                             ? "bg-white text-brand-navy shadow-sm font-semibold"
                                             : "hover:text-gray-900"
-                                    }`}
+                                        }`}
                                 >
                                     {tab.replace("_", " ")}
                                 </button>
@@ -244,24 +270,86 @@ export default function CommitteeDashboard() {
                         </div>
                     </div>
 
-                    {/* Placeholder Complaint List / Empty State */}
-                    <div className="p-12 text-center">
-                        <div className="w-16 h-16 bg-blue-50 text-brand-blue rounded-2xl flex items-center justify-center mx-auto mb-4 border border-blue-100">
-                            <Inbox className="w-8 h-8" />
+                    {filtered.length === 0 ? (
+                        <div className="p-12 text-center">
+                            <div className="w-16 h-16 bg-blue-50 text-brand-blue rounded-2xl flex items-center justify-center mx-auto mb-4 border border-blue-100">
+                                <Inbox className="w-8 h-8" />
+                            </div>
+                            <h3 className="text-base font-semibold text-gray-900 mb-1">
+                                No Complaints Found
+                            </h3>
+                            <p className="text-sm text-gray-500 max-w-md mx-auto mb-6">
+                                There are currently no complaints in this view for the{" "}
+                                <span className="font-medium text-gray-700">{info.label}</span>.
+                                New student submissions will automatically appear here for review.
+                            </p>
                         </div>
-                        <h3 className="text-base font-semibold text-gray-900 mb-1">
-                            No Complaints Found
-                        </h3>
-                        <p className="text-sm text-gray-500 max-w-md mx-auto mb-6">
-                            There are currently no complaints assigned to the{" "}
-                            <span className="font-medium text-gray-700">{info.label}</span>. 
-                            New student submissions will automatically appear here for review.
-                        </p>
-                        <div className="inline-flex items-center gap-2 px-4 py-2 bg-gray-50 rounded-lg border border-gray-200 text-xs text-gray-600">
-                            <Clock className="w-4 h-4 text-gray-400" />
-                            <span>Live complaint routing will populate this list in real time</span>
+                    ) : (
+                        <div className="divide-y divide-gray-100">
+                            {filtered.map((c) => {
+                                const status = c.status || "open";
+                                return (
+                                    <div key={c.id} className="p-6 flex flex-col md:flex-row md:items-start gap-4">
+                                        <div className="flex-1">
+                                            <div className="flex flex-wrap items-center gap-2 mb-1">
+                                                <span className="text-xs font-mono text-gray-400">{c.complaint_code}</span>
+                                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${PRIORITY_STYLES[c.priority] || PRIORITY_STYLES.low}`}>
+                                                    {(c.priority || "low").toUpperCase()}
+                                                </span>
+                                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLES[status] || STATUS_STYLES.open}`}>
+                                                    {statusLabel(status)}
+                                                </span>
+                                            </div>
+                                            <h3 className="font-bold text-gray-900">{c.title}</h3>
+                                            <p className="text-sm text-gray-600 mt-1">{c.description}</p>
+                                            {c.location && (
+                                                <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
+                                                    <MapPin className="w-3.5 h-3.5" /> {c.location}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {c.image_url && (
+                                            <img
+                                                src={c.image_url}
+                                                alt="Attachment"
+                                                className="w-20 h-20 object-cover rounded-lg border border-gray-200 shrink-0"
+                                            />
+                                        )}
+
+                                        {status === "open" && (
+                                            <div className="flex gap-2 shrink-0">
+                                                <button
+                                                    disabled={actingId === c.id}
+                                                    onClick={() => handleStatusUpdate(c.id, "in_progress")}
+                                                    className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors disabled:opacity-60"
+                                                >
+                                                    Accept
+                                                </button>
+                                                <button
+                                                    disabled={actingId === c.id}
+                                                    onClick={() => handleStatusUpdate(c.id, "rejected")}
+                                                    className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-colors disabled:opacity-60"
+                                                >
+                                                    Reject
+                                                </button>
+                                            </div>
+                                        )}
+
+                                        {status === "in_progress" && (
+                                            <button
+                                                disabled={actingId === c.id}
+                                                onClick={() => handleStatusUpdate(c.id, "resolved")}
+                                                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors disabled:opacity-60 shrink-0"
+                                            >
+                                                Mark Resolved
+                                            </button>
+                                        )}
+                                    </div>
+                                );
+                            })}
                         </div>
-                    </div>
+                    )}
                 </div>
             </main>
         </div>

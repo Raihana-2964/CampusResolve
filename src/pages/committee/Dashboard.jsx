@@ -13,6 +13,7 @@ import {
     User,
     Mail,
     MapPin,
+    Camera,
 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.js";
 
@@ -50,6 +51,12 @@ const STATUS_STYLES = {
     rejected: "bg-red-100 text-red-700",
 };
 
+const STATUS_MESSAGES = {
+    in_progress: (code) => `Your complaint ${code} has been accepted and is now in progress.`,
+    resolved: (code) => `Your complaint ${code} has been resolved.`,
+    rejected: (code) => `Your complaint ${code} has been reviewed and rejected.`,
+};
+
 function statusLabel(status) {
     if (!status) return "Open";
     return status.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
@@ -62,6 +69,8 @@ export default function CommitteeDashboard() {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState("all");
     const [actingId, setActingId] = useState(null);
+    const [resolvingId, setResolvingId] = useState(null);
+    const [resolutionFile, setResolutionFile] = useState(null);
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -109,19 +118,74 @@ export default function CommitteeDashboard() {
         navigate("/login/committee");
     };
 
+    const createNotification = async (complaint, newStatus) => {
+        if (!complaint || !STATUS_MESSAGES[newStatus]) return;
+        const { error: notifError } = await supabase.from("notifications").insert({
+            student_id: complaint.student_id,
+            complaint_id: complaint.id,
+            complaint_code: complaint.complaint_code,
+            message: STATUS_MESSAGES[newStatus](complaint.complaint_code),
+            type: "status_update",
+        });
+        if (notifError) console.error("Error creating notification:", notifError);
+    };
+
     const handleStatusUpdate = async (id, newStatus) => {
         setActingId(id);
         try {
+            const complaint = complaints.find((c) => c.id === id);
+
             const { error } = await supabase
                 .from("complaints")
                 .update({ status: newStatus })
                 .eq("id", id);
             if (error) throw error;
+
+            await createNotification(complaint, newStatus);
+
             setComplaints((prev) =>
                 prev.map((c) => (c.id === id ? { ...c, status: newStatus } : c))
             );
         } catch (err) {
             console.error("Error updating status:", err);
+        } finally {
+            setActingId(null);
+        }
+    };
+
+    const handleConfirmResolve = async (id) => {
+        if (!resolutionFile) return;
+        setActingId(id);
+        try {
+            const complaint = complaints.find((c) => c.id === id);
+
+            const fileExt = resolutionFile.name.split(".").pop();
+            const filePath = `resolutions/${id}-${Date.now()}.${fileExt}`;
+            const { error: uploadError } = await supabase.storage
+                .from("complaint-images")
+                .upload(filePath, resolutionFile);
+            if (uploadError) throw uploadError;
+
+            const { data: publicUrlData } = supabase.storage
+                .from("complaint-images")
+                .getPublicUrl(filePath);
+            const resolution_image_url = publicUrlData.publicUrl;
+
+            const { error } = await supabase
+                .from("complaints")
+                .update({ status: "resolved", resolution_image_url })
+                .eq("id", id);
+            if (error) throw error;
+
+            await createNotification(complaint, "resolved");
+
+            setComplaints((prev) =>
+                prev.map((c) => (c.id === id ? { ...c, status: "resolved", resolution_image_url } : c))
+            );
+            setResolvingId(null);
+            setResolutionFile(null);
+        } catch (err) {
+            console.error("Error resolving complaint:", err);
         } finally {
             setActingId(null);
         }
@@ -288,62 +352,107 @@ export default function CommitteeDashboard() {
                         <div className="divide-y divide-gray-100">
                             {filtered.map((c) => {
                                 const status = c.status || "open";
+                                const isResolving = resolvingId === c.id;
                                 return (
-                                    <div key={c.id} className="p-6 flex flex-col md:flex-row md:items-start gap-4">
-                                        <div className="flex-1">
-                                            <div className="flex flex-wrap items-center gap-2 mb-1">
-                                                <span className="text-xs font-mono text-gray-400">{c.complaint_code}</span>
-                                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${PRIORITY_STYLES[c.priority] || PRIORITY_STYLES.low}`}>
-                                                    {(c.priority || "low").toUpperCase()}
-                                                </span>
-                                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLES[status] || STATUS_STYLES.open}`}>
-                                                    {statusLabel(status)}
-                                                </span>
+                                    <div key={c.id} className="p-6">
+                                        <div className="flex flex-col md:flex-row md:items-start gap-4">
+                                            <div className="flex-1">
+                                                <div className="flex flex-wrap items-center gap-2 mb-1">
+                                                    <span className="text-xs font-mono text-gray-400">{c.complaint_code}</span>
+                                                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${PRIORITY_STYLES[c.priority] || PRIORITY_STYLES.low}`}>
+                                                        {(c.priority || "low").toUpperCase()}
+                                                    </span>
+                                                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLES[status] || STATUS_STYLES.open}`}>
+                                                        {statusLabel(status)}
+                                                    </span>
+                                                </div>
+                                                <h3 className="font-bold text-gray-900">{c.title}</h3>
+                                                <p className="text-sm text-gray-600 mt-1">{c.description}</p>
+                                                {c.location && (
+                                                    <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
+                                                        <MapPin className="w-3.5 h-3.5" /> {c.location}
+                                                    </p>
+                                                )}
                                             </div>
-                                            <h3 className="font-bold text-gray-900">{c.title}</h3>
-                                            <p className="text-sm text-gray-600 mt-1">{c.description}</p>
-                                            {c.location && (
-                                                <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
-                                                    <MapPin className="w-3.5 h-3.5" /> {c.location}
-                                                </p>
+
+                                            {c.image_url && (
+                                                <img
+                                                    src={c.image_url}
+                                                    alt="Attachment"
+                                                    className="w-20 h-20 object-cover rounded-lg border border-gray-200 shrink-0"
+                                                />
+                                            )}
+
+                                            {status === "open" && (
+                                                <div className="flex gap-2 shrink-0">
+                                                    <button
+                                                        disabled={actingId === c.id}
+                                                        onClick={() => handleStatusUpdate(c.id, "in_progress")}
+                                                        className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors disabled:opacity-60"
+                                                    >
+                                                        Accept
+                                                    </button>
+                                                    <button
+                                                        disabled={actingId === c.id}
+                                                        onClick={() => handleStatusUpdate(c.id, "rejected")}
+                                                        className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-colors disabled:opacity-60"
+                                                    >
+                                                        Reject
+                                                    </button>
+                                                </div>
+                                            )}
+
+                                            {status === "in_progress" && !isResolving && (
+                                                <button
+                                                    disabled={actingId === c.id}
+                                                    onClick={() => setResolvingId(c.id)}
+                                                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors disabled:opacity-60 shrink-0"
+                                                >
+                                                    Mark Resolved
+                                                </button>
                                             )}
                                         </div>
 
-                                        {c.image_url && (
-                                            <img
-                                                src={c.image_url}
-                                                alt="Attachment"
-                                                className="w-20 h-20 object-cover rounded-lg border border-gray-200 shrink-0"
-                                            />
-                                        )}
-
-                                        {status === "open" && (
-                                            <div className="flex gap-2 shrink-0">
-                                                <button
-                                                    disabled={actingId === c.id}
-                                                    onClick={() => handleStatusUpdate(c.id, "in_progress")}
-                                                    className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors disabled:opacity-60"
-                                                >
-                                                    Accept
-                                                </button>
-                                                <button
-                                                    disabled={actingId === c.id}
-                                                    onClick={() => handleStatusUpdate(c.id, "rejected")}
-                                                    className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-colors disabled:opacity-60"
-                                                >
-                                                    Reject
-                                                </button>
+                                        {isResolving && (
+                                            <div className="mt-4 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+                                                <p className="text-sm font-semibold text-emerald-800 mb-2 flex items-center gap-2">
+                                                    <Camera className="w-4 h-4" /> Upload proof of resolution
+                                                </p>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    onChange={(e) => setResolutionFile(e.target.files?.[0] || null)}
+                                                    className="text-sm text-gray-700 mb-3"
+                                                />
+                                                <div className="flex gap-2">
+                                                    <button
+                                                        disabled={!resolutionFile || actingId === c.id}
+                                                        onClick={() => handleConfirmResolve(c.id)}
+                                                        className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors disabled:opacity-50"
+                                                    >
+                                                        {actingId === c.id ? "Uploading..." : "Confirm Resolved"}
+                                                    </button>
+                                                    <button
+                                                        onClick={() => { setResolvingId(null); setResolutionFile(null); }}
+                                                        className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-colors"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </div>
                                             </div>
                                         )}
 
-                                        {status === "in_progress" && (
-                                            <button
-                                                disabled={actingId === c.id}
-                                                onClick={() => handleStatusUpdate(c.id, "resolved")}
-                                                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors disabled:opacity-60 shrink-0"
-                                            >
-                                                Mark Resolved
-                                            </button>
+                                        {status === "resolved" && c.resolution_image_url && (
+                                            <div className="mt-4">
+                                                <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wide mb-2">
+                                                    Resolution Proof
+                                                </p>
+                                                <img
+                                                    src={c.resolution_image_url}
+                                                    alt="Resolution proof"
+                                                    className="w-24 h-24 object-cover rounded-lg border border-gray-200"
+                                                />
+                                            </div>
                                         )}
                                     </div>
                                 );

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
+
+const COMMITTEE_ROLES = ['maintenance', 'grievance', 'technical_support'];
 
 export default function ProtectedRoute({ children, allowedRoles }) {
     const [session, setSession] = useState(undefined); // undefined = still checking
     const [profile, setProfile] = useState(undefined);
-    const location = useLocation();
 
     useEffect(() => {
         async function fetchSession() {
@@ -15,7 +16,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
             if (session) {
                 const { data } = await supabase
                     .from("profiles")
-                    .select("role, must_reset_password")
+                    .select("role")
                     .eq("id", session.user.id)
                     .single();
                 setProfile(data);
@@ -31,7 +32,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
             if (newSession) {
                 const { data } = await supabase
                     .from("profiles")
-                    .select("role, must_reset_password")
+                    .select("role")
                     .eq("id", newSession.user.id)
                     .single();
                 setProfile(data);
@@ -51,17 +52,12 @@ export default function ProtectedRoute({ children, allowedRoles }) {
         return <Navigate to="/select-role" replace />;
     }
 
-    // Force password reset flow
-    if (profile?.must_reset_password && location.pathname !== "/student/set-password") {
-        return <Navigate to="/student/set-password" replace />;
-    }
-
     // Role-based route guards
     if (allowedRoles && profile?.role && !allowedRoles.includes(profile.role)) {
         // Redirect to their respective dashboards based on role if unauthorized
         if (profile.role === 'student') return <Navigate to="/student/dashboard" replace />;
         if (profile.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
-        if (profile.role === 'committee') return <Navigate to="/committee/dashboard" replace />;
+        if (COMMITTEE_ROLES.includes(profile.role)) return <Navigate to="/committee/dashboard" replace />;
         // Fallback for others
         return <Navigate to="/" replace />;
     }

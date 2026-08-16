@@ -9,13 +9,9 @@ const roleStyles = {
   admin: { title: "Admin Login", ring: "focus:ring-red-500", btn: "bg-red-600 hover:bg-red-700" },
 };
 
-// Must match LOGIN_DOMAIN in the admin-bulk-import-students edge function.
-const LOGIN_DOMAIN = "campusresolve.local";
-
 export default function LoginForm({ role }) {
   const isStudent = role === "student";
 
-  const [usn, setUsn] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -28,13 +24,12 @@ export default function LoginForm({ role }) {
   async function handleSubmit(e) {
     e.preventDefault();
 
-    if (isStudent) {
-      if (!usn.trim() || !password.trim()) {
-        setError("Please enter your USN and password.");
-        return;
-      }
-    } else if (!email.trim() || !password.trim()) {
-      setError("Please fill in both fields.");
+    if (!email.trim() || !password.trim()) {
+      setError(
+        isStudent
+          ? "Please enter your email and password."
+          : "Please fill in both fields."
+      );
       return;
     }
 
@@ -42,23 +37,18 @@ export default function LoginForm({ role }) {
     setLoading(true);
 
     try {
-      // Students log in with their USN as the identifier — translated into a
-      // USN-derived login email behind the scenes — plus a real,
-      // institution-assigned password (set by the admin during import,
-      // NOT the USN itself).
-      const loginEmail = isStudent
-        ? `${usn.trim().toLowerCase()}@${LOGIN_DOMAIN}`
-        : email.trim();
-
+      // All roles now log in with their real email directly — there is no
+      // USN-to-email translation anymore. Students' Auth emails are their
+      // real institutional email addresses.
       const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email: loginEmail,
+        email: email.trim(),
         password: password,
       });
 
       if (authError) {
         setError(
           isStudent
-            ? "Invalid USN or password. Please check and try again."
+            ? "Invalid email or password. Please check and try again."
             : authError.message
         );
         setLoading(false);
@@ -86,32 +76,17 @@ export default function LoginForm({ role }) {
       <h2 className="text-brand-navy font-bold text-2xl text-center mb-6">{style.title}</h2>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {isStudent ? (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">USN</label>
-            <input
-              type="text"
-              value={usn}
-              onChange={(e) => setUsn(e.target.value)}
-              className={`w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 ${style.ring}`}
-              placeholder="1AB21CS001"
-              autoCapitalize="characters"
-              required
-            />
-          </div>
-        ) : (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={`w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 ${style.ring}`}
-              placeholder="you@example.com"
-              required
-            />
-          </div>
-        )}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={`w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 ${style.ring}`}
+            placeholder="you@example.com"
+            required
+          />
+        </div>
 
         <div>
           <div className="flex items-center justify-between mb-1">

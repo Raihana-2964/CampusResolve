@@ -101,14 +101,17 @@ export default function RaiseComplaint() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <h1 className="text-2xl font-bold text-[#0f1f3d] mb-6">Raise Complaint</h1>
+    <div className="max-w-7xl mx-auto">
+      <div className="mb-6">
+        <h1 className="text-3xl font-extrabold text-brand-navy tracking-tight">Raise Complaint</h1>
+        <p className="text-sm text-gray-500 mt-1">Tell us what's wrong and we'll route it to the right team</p>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-6 items-start">
         {/* ---- Form ---- */}
         <form
           onSubmit={handleSubmit}
-          className="bg-white border border-gray-200 rounded-xl p-6 space-y-5"
+          className="bg-white border border-gray-200 rounded-2xl shadow-sm p-8 space-y-6"
         >
           <Field label="Category">
             <select
@@ -137,7 +140,7 @@ export default function RaiseComplaint() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe the issue in detail..."
-              rows={3}
+              rows={5}
               className="field-input resize-none"
             />
           </Field>
@@ -178,45 +181,45 @@ export default function RaiseComplaint() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white font-semibold py-3 rounded-lg transition-colors"
+            className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white font-semibold py-3.5 rounded-lg transition-colors shadow-sm"
           >
             {submitting ? "Submitting..." : "Submit Complaint"}
           </button>
         </form>
 
         {/* ---- Side panel: live preview + tips ---- */}
-        <div className="space-y-4">
-          <div className="bg-white border border-gray-200 rounded-xl p-5">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">
+        <div className="space-y-5">
+          <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-4">
               Preview
             </p>
-            <p className="text-sm font-semibold text-[#0f1f3d] break-words">
+            <p className="text-base font-semibold text-brand-navy break-words leading-snug">
               {title.trim() || "Your complaint title will appear here"}
             </p>
-            <div className="flex flex-wrap gap-2 mt-3">
-              <span className="text-xs px-2 py-1 rounded-full bg-blue-50 text-blue-600 font-medium">
+            <div className="flex flex-wrap gap-2 mt-4">
+              <span className="text-xs px-2.5 py-1 rounded-full bg-blue-50 text-blue-600 font-medium border border-blue-100">
                 {category}
               </span>
-              <span className={`text-xs px-2 py-1 rounded-full font-medium ${PRIORITY_STYLES[priority]}`}>
+              <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${PRIORITY_STYLES[priority]}`}>
                 {priority} priority
               </span>
             </div>
             {location.trim() && (
-              <p className="text-xs text-gray-500 mt-3">📍 {location.trim()}</p>
+              <p className="text-sm text-gray-500 mt-4">📍 {location.trim()}</p>
             )}
             {image && (
-              <p className="text-xs text-gray-500 mt-1">📎 {image.name}</p>
+              <p className="text-sm text-gray-500 mt-2">📎 {image.name}</p>
             )}
           </div>
 
-          <div className="bg-white border border-gray-200 rounded-xl p-5">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">
+          <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-4">
               Tips for a faster resolution
             </p>
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {TIPS.map((tip, i) => (
-                <li key={i} className="text-xs text-gray-600 leading-relaxed flex gap-2">
-                  <span className="text-blue-500">•</span>
+                <li key={i} className="text-sm text-gray-600 leading-relaxed flex gap-2.5">
+                  <span className="text-brand-blue">•</span>
                   <span>{tip}</span>
                 </li>
               ))}

@@ -19,6 +19,11 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import RaiseComplaint from "./pages/student/Raisecomplaint.jsx";
 import ComplaintSubmitted from "./pages/student/ComplaintSubmitted.jsx";
 import MyComplaints from "./pages/student/MyComplaints.jsx";
+import Notifications from "./pages/student/Notifications.jsx";
+import Feedback from "./pages/student/Feedback.jsx";
+import Profile from "./pages/student/Profile.jsx";
+
+const COMMITTEE_ROLES = ['maintenance', 'grievance', 'technical_support'];
 
 function LandingPage() {
   return (
@@ -55,14 +60,15 @@ export default function App() {
         <Route path="raise-complaint" element={<RaiseComplaint />} />
         <Route path="complaint-submitted" element={<ComplaintSubmitted />} />
         <Route path="my-complaints" element={<MyComplaints />} />
-        <Route path="notifications" element={<div>Notifications — coming next</div>} />
-        <Route path="profile" element={<div>Profile — coming next</div>} />
+        <Route path="notifications" element={<Notifications />} />
+        <Route path="feedback" element={<Feedback />} />
+        <Route path="profile" element={<Profile />} />
       </Route>
 
       <Route
         path="/committee/dashboard"
         element={
-          <ProtectedRoute allowedRoles={['committee']}>
+          <ProtectedRoute allowedRoles={COMMITTEE_ROLES}>
             <CommitteeDashboard />
           </ProtectedRoute>
         }

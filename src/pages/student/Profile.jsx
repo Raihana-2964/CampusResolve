@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { User, Mail, Hash, Building2, GraduationCap, Save, CheckCircle2 } from "lucide-react";
+import { User, Mail, Hash, Building2, GraduationCap, Save, CheckCircle2, Camera } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.js";
 
 const DEPARTMENTS = ["CS", "ME", "EC", "EEE", "Civil", "Other"];
@@ -14,6 +14,9 @@ export default function Profile() {
     const [fullName, setFullName] = useState("");
     const [department, setDepartment] = useState("");
     const [semester, setSemester] = useState("");
+    const [avatarUrl, setAvatarUrl] = useState("");
+    const [avatarFile, setAvatarFile] = useState(null);
+    const [avatarPreview, setAvatarPreview] = useState("");
 
     useEffect(() => {
         const load = async () => {
@@ -33,6 +36,7 @@ export default function Profile() {
                 setFullName(data.name || "");
                 setDepartment(data.department || "");
                 setSemester(data.semester || "");
+                setAvatarUrl(data.avatar_url || "");
             } catch (err) {
                 console.error(err);
                 setError("Couldn't load your profile. Please try again.");
@@ -43,6 +47,13 @@ export default function Profile() {
         load();
     }, []);
 
+    const handleAvatarChange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setAvatarFile(file);
+        setAvatarPreview(URL.createObjectURL(file));
+    };
+
     const handleSave = async (e) => {
         e.preventDefault();
         setSaving(true);
@@ -50,19 +61,39 @@ export default function Profile() {
         setSaved(false);
 
         try {
+            let newAvatarUrl = avatarUrl;
+
+            if (avatarFile) {
+                const fileExt = avatarFile.name.split(".").pop();
+                const filePath = `${student.id}/${Date.now()}.${fileExt}`;
+                const { error: uploadError } = await supabase.storage
+                    .from("avatars")
+                    .upload(filePath, avatarFile, { upsert: true });
+
+                if (uploadError) throw uploadError;
+
+                const { data: publicUrlData } = supabase.storage
+                    .from("avatars")
+                    .getPublicUrl(filePath);
+                newAvatarUrl = publicUrlData.publicUrl;
+            }
+
             const { error: updateError } = await supabase
                 .from("students")
                 .update({
                     name: fullName.trim(),
                     department,
                     semester,
+                    avatar_url: newAvatarUrl,
                 })
                 .eq("id", student.id)
                 .select();
 
             if (updateError) throw updateError;
 
-            setStudent((prev) => ({ ...prev, name: fullName.trim(), department, semester }));
+            setStudent((prev) => ({ ...prev, name: fullName.trim(), department, semester, avatar_url: newAvatarUrl }));
+            setAvatarUrl(newAvatarUrl);
+            setAvatarFile(null);
             setSaved(true);
             setTimeout(() => setSaved(false), 3000);
         } catch (err) {
@@ -86,6 +117,8 @@ export default function Profile() {
         );
     }
 
+    const displayedAvatar = avatarPreview || avatarUrl;
+
     return (
         <div className="w-full">
             <div className="mb-6">
@@ -93,12 +126,31 @@ export default function Profile() {
                 <p className="text-sm text-gray-500 mt-1">View and update your personal details</p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 items-start w-full">
+            <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 items-stretch w-full">
                 {/* ---- Editable form ---- */}
                 <form
                     onSubmit={handleSave}
-                    className="bg-white border border-gray-200 rounded-2xl shadow-sm p-8 space-y-6 w-full"
+                    className="bg-white border border-gray-200 rounded-2xl shadow-sm p-8 flex flex-col gap-6 w-full h-full"
                 >
+                    <Field label="Profile Photo">
+                        <div className="flex items-center gap-4">
+                            <div className="w-16 h-16 rounded-full bg-brand-navy text-white flex items-center justify-center text-xl font-bold shrink-0 overflow-hidden">
+                                {displayedAvatar ? (
+                                    <img src={displayedAvatar} alt="Profile" className="w-full h-full object-cover" />
+                                ) : fullName ? (
+                                    fullName[0].toUpperCase()
+                                ) : (
+                                    <User className="w-7 h-7" />
+                                )}
+                            </div>
+                            <label className="flex items-center gap-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-lg px-3.5 py-2 cursor-pointer hover:bg-gray-50 transition-colors">
+                                <Camera className="w-4 h-4" />
+                                Change photo
+                                <input type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
+                            </label>
+                        </div>
+                    </Field>
+
                     <Field label="Full Name">
                         <input
                             type="text"
@@ -151,6 +203,9 @@ export default function Profile() {
                         />
                     </Field>
 
+                    {/* Grows to absorb leftover height so the card matches the summary panel */}
+                    <div className="flex-1" />
+
                     {error && <p className="text-sm text-red-600">{error}</p>}
                     {saved && (
                         <p className="text-sm text-emerald-600 flex items-center gap-1.5">
@@ -169,10 +224,16 @@ export default function Profile() {
                 </form>
 
                 {/* ---- Side summary card ---- */}
-                <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6 w-full">
+                <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6 w-full h-full">
                     <div className="flex items-center gap-4 mb-6">
-                        <div className="w-16 h-16 rounded-full bg-brand-navy text-white flex items-center justify-center text-2xl font-bold shrink-0">
-                            {fullName ? fullName[0].toUpperCase() : <User className="w-7 h-7" />}
+                        <div className="w-16 h-16 rounded-full bg-brand-navy text-white flex items-center justify-center text-2xl font-bold shrink-0 overflow-hidden">
+                            {displayedAvatar ? (
+                                <img src={displayedAvatar} alt="Profile" className="w-full h-full object-cover" />
+                            ) : fullName ? (
+                                fullName[0].toUpperCase()
+                            ) : (
+                                <User className="w-7 h-7" />
+                            )}
                         </div>
                         <div className="min-w-0">
                             <p className="font-semibold text-brand-navy truncate">{fullName || "Student"}</p>

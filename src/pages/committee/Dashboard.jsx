@@ -14,6 +14,7 @@ import {
     Mail,
     MapPin,
     Camera,
+    X,
 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.js";
 
@@ -69,9 +70,22 @@ export default function CommitteeDashboard() {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState("all");
     const [actingId, setActingId] = useState(null);
+    const [acceptingId, setAcceptingId] = useState(null);
+    const [inProgressFile, setInProgressFile] = useState(null);
     const [resolvingId, setResolvingId] = useState(null);
     const [resolutionFile, setResolutionFile] = useState(null);
+    const [lightboxImage, setLightboxImage] = useState(null);
     const navigate = useNavigate();
+
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === "Escape") setLightboxImage(null);
+        };
+        if (lightboxImage) {
+            window.addEventListener("keydown", handleKeyDown);
+        }
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [lightboxImage]);
 
     useEffect(() => {
         const loadCommitteeData = async () => {
@@ -118,16 +132,27 @@ export default function CommitteeDashboard() {
         navigate("/login/committee");
     };
 
-    const createNotification = async (complaint, newStatus) => {
+    const createNotification = async (complaint, newStatus, imageUrl = null) => {
         if (!complaint || !STATUS_MESSAGES[newStatus]) return;
-        const { error: notifError } = await supabase.from("notifications").insert({
+        const payload = {
             student_id: complaint.student_id,
             complaint_id: complaint.id,
             complaint_code: complaint.complaint_code,
             message: STATUS_MESSAGES[newStatus](complaint.complaint_code),
             type: "status_update",
-        });
-        if (notifError) console.error("Error creating notification:", notifError);
+        };
+        if (imageUrl) {
+            payload.image_url = imageUrl;
+        }
+
+        const { error: notifError } = await supabase.from("notifications").insert(payload);
+        if (notifError && imageUrl) {
+            console.warn("Notification insert with image_url failed, retrying without image_url:", notifError.message);
+            delete payload.image_url;
+            await supabase.from("notifications").insert(payload);
+        } else if (notifError) {
+            console.error("Error creating notification:", notifError);
+        }
     };
 
     const handleStatusUpdate = async (id, newStatus) => {
@@ -148,6 +173,69 @@ export default function CommitteeDashboard() {
             );
         } catch (err) {
             console.error("Error updating status:", err);
+        } finally {
+            setActingId(null);
+        }
+    };
+
+    const handleConfirmAccept = async (id, skipPhoto = false) => {
+        setActingId(id);
+        try {
+            const complaint = complaints.find((c) => c.id === id);
+            let in_progress_image_url = null;
+
+            if (!skipPhoto && inProgressFile) {
+                const fileExt = inProgressFile.name.split(".").pop();
+                const filePath = `in-progress/${id}-${Date.now()}.${fileExt}`;
+                const { error: uploadError } = await supabase.storage
+                    .from("complaint-images")
+                    .upload(filePath, inProgressFile);
+                if (uploadError) {
+                    console.error("Storage upload error:", uploadError);
+                    throw uploadError;
+                }
+
+                const { data: publicUrlData } = supabase.storage
+                    .from("complaint-images")
+                    .getPublicUrl(filePath);
+                in_progress_image_url = publicUrlData.publicUrl;
+            }
+
+            const updatePayload = { status: "in_progress" };
+            if (in_progress_image_url) {
+                updatePayload.in_progress_image_url = in_progress_image_url;
+            }
+
+            let { error: updateError } = await supabase
+                .from("complaints")
+                .update(updatePayload)
+                .eq("id", id);
+
+            if (updateError && in_progress_image_url) {
+                console.warn("Update with in_progress_image_url failed, falling back to status update:", updateError.message);
+                const fallbackRes = await supabase
+                    .from("complaints")
+                    .update({ status: "in_progress" })
+                    .eq("id", id);
+                if (fallbackRes.error) throw fallbackRes.error;
+            } else if (updateError) {
+                throw updateError;
+            }
+
+            await createNotification(complaint, "in_progress", in_progress_image_url);
+
+            setComplaints((prev) =>
+                prev.map((c) =>
+                    c.id === id
+                        ? { ...c, status: "in_progress", in_progress_image_url: in_progress_image_url || c.in_progress_image_url }
+                        : c
+                )
+            );
+            setAcceptingId(null);
+            setInProgressFile(null);
+        } catch (err) {
+            console.error("Error accepting complaint:", err);
+            alert("Could not accept complaint: " + (err.message || "Unknown error"));
         } finally {
             setActingId(null);
         }
@@ -177,7 +265,7 @@ export default function CommitteeDashboard() {
                 .eq("id", id);
             if (error) throw error;
 
-            await createNotification(complaint, "resolved");
+            await createNotification(complaint, "resolved", resolution_image_url);
 
             setComplaints((prev) =>
                 prev.map((c) => (c.id === id ? { ...c, status: "resolved", resolution_image_url } : c))
@@ -226,7 +314,7 @@ export default function CommitteeDashboard() {
 
     return (
         <div className="min-h-screen bg-[#f4f7fe]">
-            <header className="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
+            <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-lg bg-brand-navy flex items-center justify-center text-white font-bold text-lg shadow-sm">
@@ -353,6 +441,7 @@ export default function CommitteeDashboard() {
                             {filtered.map((c) => {
                                 const status = c.status || "open";
                                 const isResolving = resolvingId === c.id;
+                                const isAccepting = acceptingId === c.id;
                                 return (
                                     <div key={c.id} className="p-6">
                                         <div className="flex flex-col md:flex-row md:items-start gap-4">
@@ -379,15 +468,17 @@ export default function CommitteeDashboard() {
                                                 <img
                                                     src={c.image_url}
                                                     alt="Attachment"
-                                                    className="w-20 h-20 object-cover rounded-lg border border-gray-200 shrink-0"
+                                                    onClick={() => setLightboxImage(c.image_url)}
+                                                    className="w-20 h-20 object-cover rounded-lg border border-gray-200 shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
+                                                    title="Click to view full size"
                                                 />
                                             )}
 
-                                            {status === "open" && (
+                                            {status === "open" && !isAccepting && (
                                                 <div className="flex gap-2 shrink-0">
                                                     <button
                                                         disabled={actingId === c.id}
-                                                        onClick={() => handleStatusUpdate(c.id, "in_progress")}
+                                                        onClick={() => { setAcceptingId(c.id); setInProgressFile(null); }}
                                                         className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors disabled:opacity-60"
                                                     >
                                                         Accept
@@ -412,6 +503,42 @@ export default function CommitteeDashboard() {
                                                 </button>
                                             )}
                                         </div>
+
+                                        {isAccepting && (
+                                            <div className="mt-4 p-4 bg-orange-50 border border-orange-200 rounded-xl">
+                                                <p className="text-sm font-semibold text-orange-800 mb-2 flex items-center gap-2">
+                                                    <Camera className="w-4 h-4" /> Upload proof of work in progress (optional)
+                                                </p>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    onChange={(e) => setInProgressFile(e.target.files?.[0] || null)}
+                                                    className="text-sm text-gray-700 mb-3"
+                                                />
+                                                <div className="flex flex-wrap gap-2">
+                                                    <button
+                                                        disabled={actingId === c.id}
+                                                        onClick={() => handleConfirmAccept(c.id, false)}
+                                                        className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors disabled:opacity-50"
+                                                    >
+                                                        {actingId === c.id ? "Processing..." : inProgressFile ? "Confirm Accept (with Photo)" : "Confirm Accept"}
+                                                    </button>
+                                                    <button
+                                                        disabled={actingId === c.id}
+                                                        onClick={() => handleConfirmAccept(c.id, true)}
+                                                        className="px-4 py-2 rounded-lg border border-orange-300 text-orange-800 bg-white hover:bg-orange-100 text-sm font-semibold transition-colors disabled:opacity-50"
+                                                    >
+                                                        Accept without photo
+                                                    </button>
+                                                    <button
+                                                        onClick={() => { setAcceptingId(null); setInProgressFile(null); }}
+                                                        className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-colors"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
 
                                         {isResolving && (
                                             <div className="mt-4 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
@@ -442,6 +569,21 @@ export default function CommitteeDashboard() {
                                             </div>
                                         )}
 
+                                        {c.in_progress_image_url && (
+                                            <div className="mt-4">
+                                                <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-2">
+                                                    Work In Progress Proof
+                                                </p>
+                                                <img
+                                                    src={c.in_progress_image_url}
+                                                    alt="Work in progress proof"
+                                                    onClick={() => setLightboxImage(c.in_progress_image_url)}
+                                                    className="w-24 h-24 object-cover rounded-lg border border-gray-200 cursor-pointer hover:opacity-85 transition-opacity"
+                                                    title="Click to view full size"
+                                                />
+                                            </div>
+                                        )}
+
                                         {status === "resolved" && c.resolution_image_url && (
                                             <div className="mt-4">
                                                 <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wide mb-2">
@@ -450,7 +592,9 @@ export default function CommitteeDashboard() {
                                                 <img
                                                     src={c.resolution_image_url}
                                                     alt="Resolution proof"
-                                                    className="w-24 h-24 object-cover rounded-lg border border-gray-200"
+                                                    onClick={() => setLightboxImage(c.resolution_image_url)}
+                                                    className="w-24 h-24 object-cover rounded-lg border border-gray-200 cursor-pointer hover:opacity-85 transition-opacity"
+                                                    title="Click to view full size"
                                                 />
                                             </div>
                                         )}
@@ -461,6 +605,31 @@ export default function CommitteeDashboard() {
                     )}
                 </div>
             </main>
+
+            {lightboxImage && (
+                <div
+                    onClick={() => setLightboxImage(null)}
+                    className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="relative max-w-5xl max-h-[90vh] flex flex-col items-center justify-center"
+                    >
+                        <button
+                            onClick={() => setLightboxImage(null)}
+                            className="absolute -top-10 right-0 sm:-right-10 text-white/80 hover:text-white bg-black/50 hover:bg-black/80 rounded-full p-2 transition-colors"
+                            title="Close full view (Esc)"
+                        >
+                            <X className="w-6 h-6" />
+                        </button>
+                        <img
+                            src={lightboxImage}
+                            alt="Full size view"
+                            className="max-h-[85vh] max-w-[90vw] object-contain rounded-lg shadow-2xl"
+                        />
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

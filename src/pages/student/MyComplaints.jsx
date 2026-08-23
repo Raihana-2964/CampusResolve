@@ -236,7 +236,7 @@ export default function MyComplaints() {
                                                     </p>
                                                 </div>
 
-                                                {(c.image_url || c.resolution_image_url) && (
+                                                {(c.image_url || c.in_progress_image_url || c.resolution_image_url) && (
                                                     <div className="flex flex-wrap gap-6 pt-4 border-t border-gray-200">
                                                         {c.image_url && (
                                                             <div>
@@ -247,6 +247,19 @@ export default function MyComplaints() {
                                                                     src={c.image_url}
                                                                     alt="Complaint attachment"
                                                                     className="w-28 h-28 object-cover rounded-lg border border-gray-200"
+                                                                />
+                                                            </div>
+                                                        )}
+
+                                                        {c.in_progress_image_url && (
+                                                            <div>
+                                                                <p className="text-xs font-semibold text-amber-600 uppercase tracking-wide mb-2">
+                                                                    Work In Progress Proof
+                                                                </p>
+                                                                <img
+                                                                    src={c.in_progress_image_url}
+                                                                    alt="Work in progress proof"
+                                                                    className="w-28 h-28 object-cover rounded-lg border border-amber-200"
                                                                 />
                                                             </div>
                                                         )}

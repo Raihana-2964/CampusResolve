@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Mail, MoreHorizontal, Users } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.js";
 
 const CATEGORIES = ["Mess/Food", "Hostel", "Academic", "IT/Technical", "Maintenance", "Other"];
@@ -14,6 +15,19 @@ const COMMITTEE_MAP = {
   "Academic": "grievance",
   "Other": "grievance",
 };
+
+// Fallback content shown instantly (before the Supabase fetch resolves) so the
+// card never flashes a bare "loading" state on first mount. Once the real row
+// arrives, it quietly overwrites this with the actual email/description.
+const COMMITTEE_FALLBACK = {
+  technical_support: { full_name: "Technical Support Committee", email: "", description: "" },
+  maintenance: { full_name: "Maintenance Committee", email: "", description: "" },
+  grievance: { full_name: "Grievance Committee", email: "", description: "" },
+};
+// If your `profiles.full_name` values differ from the names above (e.g. "IT
+// Support Committee" instead of "Technical Support Committee"), update this
+// object to match exactly — mismatched text length can still cause a subtle
+// one-line reflow when the real name swaps in.
 
 const PRIORITY_STYLES = {
   Low: "bg-gray-100 text-gray-600",
@@ -38,6 +52,44 @@ export default function RaiseComplaint() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+
+  // ---- Committee profile, kept in sync with the selected category ----
+  // Seeded with fallback content (name only) so the card renders correct-looking
+  // info immediately on mount, then quietly fills in email/description once the
+  // real Supabase row arrives — no visible "loading" flash.
+  const [committee, setCommittee] = useState(
+    () => COMMITTEE_FALLBACK[COMMITTEE_MAP[CATEGORIES[0]]] || null
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const role = COMMITTEE_MAP[category] || "grievance";
+
+    // Show the fallback for this role instantly on category switch too
+    setCommittee((prev) => COMMITTEE_FALLBACK[role] || prev);
+
+    const loadCommittee = async () => {
+      const { data, error: fetchError } = await supabase
+        .from("profiles")
+        .select("role, full_name, email, description")
+        .eq("role", role)
+        .single();
+
+      if (cancelled) return;
+
+      if (fetchError) {
+        console.error(fetchError);
+        // Keep showing the fallback rather than clearing the card
+      } else {
+        setCommittee(data);
+      }
+    };
+
+    loadCommittee();
+    return () => {
+      cancelled = true;
+    };
+  }, [category]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -107,11 +159,11 @@ export default function RaiseComplaint() {
         <p className="text-sm text-gray-500 mt-1">Tell us what's wrong and we'll route it to the right team</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-6 items-start">
+      <div className="grid grid-cols-2 gap-6 items-start">
         {/* ---- Form ---- */}
         <form
           onSubmit={handleSubmit}
-          className="bg-white border border-gray-200 rounded-2xl shadow-sm p-8 space-y-6"
+          className="bg-white border border-gray-200 rounded-2xl shadow-sm p-8 flex flex-col gap-6 h-full"
         >
           <Field label="Category">
             <select
@@ -135,13 +187,12 @@ export default function RaiseComplaint() {
             />
           </Field>
 
-          <Field label="Description">
+          <Field label="Description" className="flex-1 items-stretch">
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe the issue in detail..."
-              rows={5}
-              className="field-input resize-none"
+              className="field-input resize-none h-full min-h-[120px]"
             />
           </Field>
 
@@ -187,7 +238,7 @@ export default function RaiseComplaint() {
           </button>
         </form>
 
-        {/* ---- Side panel: live preview + tips ---- */}
+        {/* ---- Side panel: live preview + committee + tips ---- */}
         <div className="space-y-5">
           <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-4">
@@ -212,6 +263,8 @@ export default function RaiseComplaint() {
             )}
           </div>
 
+          <CommitteeCard committee={committee} />
+
           <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-4">
               Tips for a faster resolution
@@ -231,9 +284,51 @@ export default function RaiseComplaint() {
   );
 }
 
-function Field({ label, children }) {
+function CommitteeCard({ committee }) {
+  const initials = (committee?.full_name || "?")
+    .split(" ")
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
   return (
-    <div className="grid grid-cols-[110px_1fr] items-start gap-4">
+    <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
+      <div className="flex items-center justify-between mb-4">
+        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
+          Committee profile
+        </p>
+        <button
+          type="button"
+          aria-label="More options"
+          className="text-gray-400 hover:text-gray-600"
+        >
+          <MoreHorizontal className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="flex items-center gap-3 mb-3">
+        <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-semibold text-sm shrink-0">
+          {initials || <Users className="w-4 h-4" />}
+        </div>
+        <p className="text-sm font-semibold text-brand-navy">{committee?.full_name || "—"}</p>
+      </div>
+
+      <p className="text-sm text-gray-600 leading-relaxed mb-4 min-h-[40px]">
+        {committee?.description || "\u00A0"}
+      </p>
+
+      <div className="flex items-center gap-2 pt-3 border-t border-gray-100">
+        <Mail className="w-4 h-4 text-gray-400 shrink-0" />
+        <span className="text-sm text-blue-600">{committee?.email || "—"}</span>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children, className = "" }) {
+  return (
+    <div className={`grid grid-cols-[110px_1fr] items-start gap-4 ${className}`}>
       <label className="text-sm font-medium text-gray-600 pt-2.5">{label}</label>
       {children}
     </div>

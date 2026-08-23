@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, XCircle, Bell, Inbox, Sparkles } from "lucide-react";
+import { CheckCircle2, Clock, XCircle, Bell, Inbox, Sparkles, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.js";
 
 const TYPE_STYLES = {
@@ -78,9 +78,21 @@ function getDateGroup(dateString) {
 
 export default function Notifications() {
     const [notifications, setNotifications] = useState([]);
+    const [complaintsMap, setComplaintsMap] = useState({});
+    const [lightboxImage, setLightboxImage] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [activeFilter, setActiveFilter] = useState("all");
+
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === "Escape") setLightboxImage(null);
+        };
+        if (lightboxImage) {
+            window.addEventListener("keydown", handleKeyDown);
+        }
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [lightboxImage]);
 
     useEffect(() => {
         const load = async () => {
@@ -96,6 +108,22 @@ export default function Notifications() {
 
                 if (fetchError) throw fetchError;
                 setNotifications(data || []);
+
+                const complaintIds = [...new Set((data || []).map((n) => n.complaint_id).filter(Boolean))];
+                if (complaintIds.length > 0) {
+                    const { data: complaintsData, error: cError } = await supabase
+                        .from("complaints")
+                        .select("id, in_progress_image_url, resolution_image_url, image_url")
+                        .in("id", complaintIds);
+
+                    if (!cError && complaintsData) {
+                        const map = {};
+                        complaintsData.forEach((c) => {
+                            map[c.id] = c;
+                        });
+                        setComplaintsMap(map);
+                    }
+                }
             } catch (err) {
                 console.error(err);
                 setError("Couldn't load notifications. Please try again.");
@@ -255,11 +283,15 @@ export default function Notifications() {
                                             const type = getNotificationType(n.message);
                                             const style = TYPE_STYLES[type];
                                             const Icon = style.icon;
+                                            const complaint = complaintsMap[n.complaint_id];
+                                            const displayImage = n.image_url ||
+                                                (type === "in_progress" ? complaint?.in_progress_image_url : null) ||
+                                                (type === "resolved" ? complaint?.resolution_image_url : null);
                                             return (
-                                                <button
+                                                <div
                                                     key={n.id}
                                                     onClick={() => markAsRead(n.id)}
-                                                    className={`w-full flex items-start gap-4 text-left px-6 py-5 transition-colors hover:bg-gray-50 relative ${n.is_read ? "opacity-60" : ""
+                                                    className={`w-full flex items-start gap-4 text-left px-6 py-5 transition-colors hover:bg-gray-50 relative cursor-pointer ${n.is_read ? "opacity-60" : ""
                                                         }`}
                                                 >
                                                     {!n.is_read && (
@@ -277,11 +309,25 @@ export default function Notifications() {
                                                         <p className={`text-sm leading-relaxed ${n.is_read ? "text-gray-600" : "text-gray-900 font-medium"}`}>
                                                             {n.message}
                                                         </p>
+                                                        {displayImage && (
+                                                            <div className="mt-2.5">
+                                                                <img
+                                                                    src={displayImage}
+                                                                    alt="Proof attachment"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setLightboxImage(displayImage);
+                                                                    }}
+                                                                    className="w-24 h-24 object-cover rounded-lg border border-gray-200 shadow-sm hover:opacity-85 transition-opacity cursor-pointer"
+                                                                    title="Click to view full size"
+                                                                />
+                                                            </div>
+                                                        )}
                                                         <p className="text-xs text-gray-400 mt-1.5">
                                                             {formatRelativeTime(n.created_at)}
                                                         </p>
                                                     </div>
-                                                </button>
+                                                </div>
                                             );
                                         })}
                                     </div>
@@ -290,6 +336,32 @@ export default function Notifications() {
                     </div>
                 )}
             </div>
+
+            {/* Lightbox Modal */}
+            {lightboxImage && (
+                <div
+                    onClick={() => setLightboxImage(null)}
+                    className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="relative max-w-5xl max-h-[90vh] flex flex-col items-center justify-center"
+                    >
+                        <button
+                            onClick={() => setLightboxImage(null)}
+                            className="absolute -top-10 right-0 sm:-right-10 text-white/80 hover:text-white bg-black/50 hover:bg-black/80 rounded-full p-2 transition-colors"
+                            title="Close full view (Esc)"
+                        >
+                            <X className="w-6 h-6" />
+                        </button>
+                        <img
+                            src={lightboxImage}
+                            alt="Full size view"
+                            className="max-h-[85vh] max-w-[90vw] object-contain rounded-lg shadow-2xl"
+                        />
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

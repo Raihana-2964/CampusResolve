@@ -2,9 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
 
-const COMMITTEE_ROLES = ['maintenance', 'grievance', 'technical_support'];
-
-export default function ProtectedRoute({ children, allowedRoles }) {
+export default function ProtectedRoute({ children, allowedRoles, committeeOnly }) {
     const [session, setSession] = useState(undefined); // undefined = still checking
     const [profile, setProfile] = useState(undefined);
 
@@ -52,14 +50,20 @@ export default function ProtectedRoute({ children, allowedRoles }) {
         return <Navigate to="/select-role" replace />;
     }
 
-    // Role-based route guards
+    // Committee-only route guard: any role that is NOT student and NOT admin
+    if (committeeOnly) {
+        if (profile?.role === 'student') return <Navigate to="/student/dashboard" replace />;
+        if (profile?.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
+        if (!profile?.role) return <Navigate to="/" replace />;
+        return children;
+    }
+
+    // Role-based route guards for student and admin
     if (allowedRoles && profile?.role && !allowedRoles.includes(profile.role)) {
-        // Redirect to their respective dashboards based on role if unauthorized
         if (profile.role === 'student') return <Navigate to="/student/dashboard" replace />;
         if (profile.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
-        if (COMMITTEE_ROLES.includes(profile.role)) return <Navigate to="/committee/dashboard" replace />;
-        // Fallback for others
-        return <Navigate to="/" replace />;
+        // Any other role is a committee role
+        return <Navigate to="/committee/dashboard" replace />;
     }
 
     return children;

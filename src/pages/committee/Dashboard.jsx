@@ -15,6 +15,7 @@ import {
     MapPin,
     Camera,
     X,
+    Utensils,
 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.js";
 
@@ -36,6 +37,18 @@ const COMMITTEE_INFO = {
         icon: Scale,
         description: "Review academic grievances, administrative issues, student welfare, and disciplinary matters.",
         badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    },
+    food_maintenance: {
+        label: "Food Maintenance Committee",
+        icon: Utensils,
+        description: "Handles mess and canteen food quality, hygiene, menu complaints, and dining hall maintenance issues.",
+        badgeColor: "bg-purple-100 text-purple-800 border-purple-200",
+    },
+    food_maintenance_committee: {
+        label: "Food Maintenance Committee",
+        icon: Utensils,
+        description: "Handles mess and canteen food quality, hygiene, menu complaints, and dining hall maintenance issues.",
+        badgeColor: "bg-purple-100 text-purple-800 border-purple-200",
     },
 };
 

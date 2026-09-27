@@ -14,6 +14,9 @@ import AdminLayout from "./layouts/AdminLayout.jsx";
 import StudentLayout from "./layouts/StudentLayout.jsx";
 import Dashboard from "./pages/admin/Dashboard.jsx";
 import Users from "./pages/admin/Users.jsx";
+import Committees from "./pages/admin/Committees.jsx";
+import Complaints from "./pages/admin/Complaints.jsx";
+import Reports from "./pages/admin/Reports.jsx";
 import StudentDashboard from "./pages/student/Dashboard.jsx";
 import CommitteeDashboard from "./pages/committee/Dashboard.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -23,8 +26,6 @@ import MyComplaints from "./pages/student/MyComplaints.jsx";
 import Notifications from "./pages/student/Notifications.jsx";
 import Feedback from "./pages/student/Feedback.jsx";
 import Profile from "./pages/student/Profile.jsx";
-
-const COMMITTEE_ROLES = ['maintenance', 'grievance', 'technical_support'];
 
 function LandingPage() {
   return (
@@ -69,7 +70,7 @@ export default function App() {
       <Route
         path="/committee/dashboard"
         element={
-          <ProtectedRoute allowedRoles={COMMITTEE_ROLES}>
+          <ProtectedRoute committeeOnly>
             <CommitteeDashboard />
           </ProtectedRoute>
         }
@@ -85,6 +86,9 @@ export default function App() {
       >
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="users" element={<Users />} />
+        <Route path="committees" element={<Committees />} />
+        <Route path="complaints" element={<Complaints />} />
+        <Route path="reports" element={<Reports />} />
       </Route>
     </Routes>
   );

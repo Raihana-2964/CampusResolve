@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
-    LayoutDashboard, Users, Building2, Tags,
-    ClipboardList, FileBarChart, Settings,
+    LayoutDashboard, Users, Building2,
+    ClipboardList, FileBarChart,
     ChevronLeft, ChevronRight, LogOut, ShieldCheck,
 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.js";
@@ -11,10 +11,8 @@ const navItems = [
     { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/admin/users", label: "Users", icon: Users },
     { to: "/admin/committees", label: "Committees", icon: Building2 },
-    { to: "/admin/categories", label: "Categories", icon: Tags },
     { to: "/admin/complaints", label: "Complaints", icon: ClipboardList },
     { to: "/admin/reports", label: "Reports", icon: FileBarChart },
-    { to: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
 export default function Sidebar() {

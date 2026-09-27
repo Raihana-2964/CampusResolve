@@ -36,6 +36,8 @@ const COMMITTEE_LABELS = {
     technical_support: "Technical Support",
     maintenance: "Maintenance Committee",
     grievance: "Grievance Committee",
+    food_maintenance: "Food Maintenance Committee",
+    food_maintenance_committee: "Food Maintenance Committee",
 };
 
 export default function MyComplaints() {

@@ -3,31 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Mail, MoreHorizontal, Users } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient.js";
 
-const CATEGORIES = ["Mess/Food", "Hostel", "Academic", "IT/Technical", "Maintenance", "Other"];
 const PRIORITIES = ["Low", "Medium", "High"];
-
-// Category → committee auto-assignment
-const COMMITTEE_MAP = {
-  "IT/Technical": "technical_support",
-  "Maintenance": "maintenance",
-  "Hostel": "maintenance",
-  "Mess/Food": "grievance",
-  "Academic": "grievance",
-  "Other": "grievance",
-};
-
-// Fallback content shown instantly (before the Supabase fetch resolves) so the
-// card never flashes a bare "loading" state on first mount. Once the real row
-// arrives, it quietly overwrites this with the actual email/description.
-const COMMITTEE_FALLBACK = {
-  technical_support: { full_name: "Technical Support Committee", email: "", description: "" },
-  maintenance: { full_name: "Maintenance Committee", email: "", description: "" },
-  grievance: { full_name: "Grievance Committee", email: "", description: "" },
-};
-// If your `profiles.full_name` values differ from the names above (e.g. "IT
-// Support Committee" instead of "Technical Support Committee"), update this
-// object to match exactly — mismatched text length can still cause a subtle
-// one-line reflow when the real name swaps in.
 
 const PRIORITY_STYLES = {
   Low: "bg-gray-100 text-gray-600",
@@ -43,7 +19,10 @@ const TIPS = [
 ];
 
 export default function RaiseComplaint() {
-  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [committees, setCommittees] = useState([]);
+  const [selectedCommitteeId, setSelectedCommitteeId] = useState("");
+  const [loadingCommittees, setLoadingCommittees] = useState(true);
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
@@ -53,43 +32,36 @@ export default function RaiseComplaint() {
   const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  // ---- Committee profile, kept in sync with the selected category ----
-  // Seeded with fallback content (name only) so the card renders correct-looking
-  // info immediately on mount, then quietly fills in email/description once the
-  // real Supabase row arrives — no visible "loading" flash.
-  const [committee, setCommittee] = useState(
-    () => COMMITTEE_FALLBACK[COMMITTEE_MAP[CATEGORIES[0]]] || null
-  );
-
   useEffect(() => {
     let cancelled = false;
-    const role = COMMITTEE_MAP[category] || "grievance";
 
-    // Show the fallback for this role instantly on category switch too
-    setCommittee((prev) => COMMITTEE_FALLBACK[role] || prev);
-
-    const loadCommittee = async () => {
+    const loadCommittees = async () => {
+      setLoadingCommittees(true);
       const { data, error: fetchError } = await supabase
-        .from("profiles")
-        .select("role, full_name, email, description")
-        .eq("role", role)
-        .single();
+        .from("committees")
+        .select("id, name, role_key, email, description, is_active")
+        .eq("is_active", true)
+        .order("name", { ascending: true });
 
       if (cancelled) return;
 
       if (fetchError) {
-        console.error(fetchError);
-        // Keep showing the fallback rather than clearing the card
-      } else {
-        setCommittee(data);
+        console.error("Error fetching committees:", fetchError);
+      } else if (data && data.length > 0) {
+        setCommittees(data);
+        setSelectedCommitteeId(String(data[0].id));
       }
+      setLoadingCommittees(false);
     };
 
-    loadCommittee();
+    loadCommittees();
     return () => {
       cancelled = true;
     };
-  }, [category]);
+  }, []);
+
+  const selectedCommittee =
+    committees.find((c) => String(c.id) === String(selectedCommitteeId)) || committees[0] || null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -128,13 +100,13 @@ export default function RaiseComplaint() {
         .from("complaints")
         .insert({
           student_id: user.id,
-          category,
+          category: selectedCommittee?.name || "General",
           title: title.trim(),
           description: description.trim() || null,
           location: location.trim() || null,
           priority: priority.toLowerCase(),
           image_url,
-          assigned_committee: COMMITTEE_MAP[category] || "grievance",
+          assigned_committee: selectedCommittee?.role_key || "grievance",
         })
         .select("complaint_code")
         .single();
@@ -167,13 +139,22 @@ export default function RaiseComplaint() {
         >
           <Field label="Category">
             <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              value={selectedCommitteeId}
+              onChange={(e) => setSelectedCommitteeId(e.target.value)}
               className="field-input"
+              disabled={loadingCommittees}
             >
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
+              {loadingCommittees ? (
+                <option value="">Loading committees...</option>
+              ) : committees.length === 0 ? (
+                <option value="">No active committees</option>
+              ) : (
+                committees.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))
+              )}
             </select>
           </Field>
 
@@ -249,7 +230,7 @@ export default function RaiseComplaint() {
             </p>
             <div className="flex flex-wrap gap-2 mt-4">
               <span className="text-xs px-2.5 py-1 rounded-full bg-blue-50 text-blue-600 font-medium border border-blue-100">
-                {category}
+                {selectedCommittee?.name || "Category"}
               </span>
               <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${PRIORITY_STYLES[priority]}`}>
                 {priority} priority
@@ -263,7 +244,7 @@ export default function RaiseComplaint() {
             )}
           </div>
 
-          <CommitteeCard committee={committee} />
+          <CommitteeCard committee={selectedCommittee} />
 
           <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-4">
@@ -285,7 +266,7 @@ export default function RaiseComplaint() {
 }
 
 function CommitteeCard({ committee }) {
-  const initials = (committee?.full_name || "?")
+  const initials = (committee?.name || "?")
     .split(" ")
     .map((w) => w[0])
     .slice(0, 2)
@@ -311,7 +292,7 @@ function CommitteeCard({ committee }) {
         <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-semibold text-sm shrink-0">
           {initials || <Users className="w-4 h-4" />}
         </div>
-        <p className="text-sm font-semibold text-brand-navy">{committee?.full_name || "—"}</p>
+        <p className="text-sm font-semibold text-brand-navy">{committee?.name || "—"}</p>
       </div>
 
       <p className="text-sm text-gray-600 leading-relaxed mb-4 min-h-[40px]">

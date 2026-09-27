@@ -67,10 +67,7 @@ export default function Sidebar() {
                         <ShieldCheck className="w-5 h-5 text-red-400" />
                     </span>
                     {!collapsed && (
-                        <div className="overflow-hidden">
-                            <p className="text-sm font-semibold whitespace-nowrap">ADMIN</p>
-                            <p className="text-xs text-white/50 whitespace-nowrap">admin@campus.edu</p>
-                        </div>
+                        <p className="text-sm font-semibold whitespace-nowrap">ADMIN</p>
                     )}
                 </div>
 

@@ -13,6 +13,7 @@ import SetPassword from "./pages/SetPassword.jsx";
 import AdminLayout from "./layouts/AdminLayout.jsx";
 import StudentLayout from "./layouts/StudentLayout.jsx";
 import Dashboard from "./pages/admin/Dashboard.jsx";
+import Users from "./pages/admin/Users.jsx";
 import StudentDashboard from "./pages/student/Dashboard.jsx";
 import CommitteeDashboard from "./pages/committee/Dashboard.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -83,6 +84,7 @@ export default function App() {
         }
       >
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="users" element={<Users />} />
       </Route>
     </Routes>
   );

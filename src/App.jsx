@@ -20,7 +20,7 @@ import Reports from "./pages/admin/Reports.jsx";
 import StudentDashboard from "./pages/student/Dashboard.jsx";
 import CommitteeDashboard from "./pages/committee/Dashboard.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import RaiseComplaint from "./pages/student/Raisecomplaint.jsx";
+import RaiseComplaint from "./pages/student/RaiseComplaint.jsx";
 import ComplaintSubmitted from "./pages/student/ComplaintSubmitted.jsx";
 import MyComplaints from "./pages/student/MyComplaints.jsx";
 import Notifications from "./pages/student/Notifications.jsx";

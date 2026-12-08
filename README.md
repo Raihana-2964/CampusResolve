@@ -1,16 +1,31 @@
-# React + Vite
+# CampusResolve – Smart Campus Complaint Resolution System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+### 🚀 Live Demo
+[View CampusResolve Live](https://campresolve-2crecd5a3-raihana5.vercel.app/)
 
-Currently, two official plugins are available:
+## 📌 About the Project
+CampusResolve is a Smart Campus Complaint Resolution System developed to simplify and digitize the campus complaint management process. It enables students to submit complaints, track their progress, and receive updates while allowing administrators to manage and resolve complaints efficiently.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 🛠️ Tech Stack
+- **Frontend:** React.js, Tailwind CSS
+- **Backend:** Supabase
+- **Database:** PostgreSQL
+- **Deployment:** Vercel
+- **Tools:** VS Code, GitHub
 
-## React Compiler
+## ✨ Key Features
+- Student complaint submission
+- Complaint status tracking
+- Complaint management and resolution
+- User-friendly interface
+- Centralized complaint management
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 👩‍💻 My Contribution
+Contributed to the complete project lifecycle, including ideation, UI/UX design, frontend and backend development, testing, and deployment. Worked on integrating the application components and developing a responsive user interface.
+   ```
 
-## Expanding the ESLint configuration
+## 📌 Project Status
+Developed as an academic full-stack web development project.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+---
+**Developed with dedication to building smarter campus solutions.**
